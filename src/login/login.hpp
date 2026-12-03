@@ -99,8 +99,6 @@ struct Login_Config {
 	uint32 dynamic_pass_failure_ban_interval;       /// how far to scan the loginlog for password failures in minutes
 	uint32 dynamic_pass_failure_ban_limit;          /// number of failures needed to trigger the ipban
 	uint32 dynamic_pass_failure_ban_duration;       /// duration of the ipban in minutes
-	bool use_dnsbl;                                 /// dns blacklist blocking ?
-	char dnsbl_servs[1024];                         /// comma-separated list of dnsbl servers
 
 	int32 allowed_regs;								/// max number of registration
 	int32 time_allowed;								/// registration interval in seconds
@@ -166,7 +164,7 @@ struct online_login_data* login_get_online_user( uint32 account_id );
  * Function to add a user in online_db.
  *  Checking if the user is already registered in the db.
  *  Stop disconnection timer if set.
- * @param char_server: id of char-serv on wich the player is
+ * @param char_server: id of char-serv on which the player is
  * @param account_id: the account identifier
  * @return the new|registered online data
  */

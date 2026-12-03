@@ -245,6 +245,11 @@ bool mail_loadmessage(int32 mail_id, struct mail_message* msg)
 }
 
 int32 mail_timer_sub( int32 limit, enum mail_inbox_type type ){
+	// Server is configured to never delete or return mails
+	if( limit == 0 ){
+		return 0;
+	}
+
 	// Start by deleting all expired mails sent by the server
 	if( SQL_ERROR == Sql_Query( sql_handle, "DELETE FROM `%s`WHERE `type` = '%d' AND `send_id` = '0' AND `time` <= UNIX_TIMESTAMP( NOW() - INTERVAL %d DAY )", schema_config.mail_db, type, limit ) ){
 		Sql_ShowDebug( sql_handle );
@@ -438,13 +443,9 @@ void mapif_parse_Mail_getattach(int32 fd)
 bool mapif_Mail_delete( int32 fd, uint32 char_id, int32 mail_id, uint32 account_id ){
 	bool failed = false;
 
-	if( SQL_ERROR == Sql_QueryStr( sql_handle, "START TRANSACTION" ) ||
-		SQL_ERROR == Sql_Query( sql_handle, "DELETE FROM `%s` WHERE `id` = '%d'", schema_config.mail_db, mail_id ) ||
-		SQL_ERROR == Sql_Query( sql_handle, "DELETE FROM `%s` WHERE `id` = '%d'", schema_config.mail_attachment_db, mail_id ) ||
-		SQL_ERROR == Sql_QueryStr( sql_handle, "COMMIT" ) ){
-
+	// The Foreign Key will automatically delete all attachments
+	if( SQL_ERROR == Sql_Query( sql_handle, "DELETE FROM `%s` WHERE `id` = '%d'", schema_config.mail_db, mail_id ) ){
 		Sql_ShowDebug( sql_handle );
-		Sql_QueryStr( sql_handle, "ROLLBACK" );
 
 		// We do not want to trigger failure messages, if the map server did not send a request
 		if( fd <= 0 ){
@@ -459,7 +460,7 @@ bool mapif_Mail_delete( int32 fd, uint32 char_id, int32 mail_id, uint32 account_
 		std::shared_ptr<struct online_char_data> character = util::umap_find( char_get_onlinedb(), account_id );
 
 		// Check for online players
-		if( character != nullptr && character->server >= 0 ){
+		if( character != nullptr && character->server >= 0 && character->char_id == char_id ){
 			fd = map_server[character->server].fd;
 		}else{
 			// The request was triggered inside the character server or the player is offline now
@@ -557,10 +558,10 @@ void mapif_Mail_return( int32 fd, uint32 char_id, int32 mail_id, uint32 account_
 
 	// If the char server triggered this, check if we have to notify a map server
 	if( fd <= 0 ){
-		std::shared_ptr<struct online_char_data> character = util::umap_find( char_get_onlinedb(), account_id_sender );
+		std::shared_ptr<struct online_char_data> character = util::umap_find( char_get_onlinedb(), account_id_receiver );
 
 		// Check for online players
-		if( character != nullptr && character->server >= 0 ){
+		if( character != nullptr && character->server >= 0 && character->char_id == char_id ){
 			fd = map_server[character->server].fd;
 		}else{
 			// The request was triggered inside the character server or the player is offline now
